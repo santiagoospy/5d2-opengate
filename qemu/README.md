@@ -21,7 +21,7 @@ Uso:
     ./build-5d2.sh
     docker run --rm -v <5d>:/work qemu-eos-env /work/magiclantern_simplified/qemu/make_disk_image.sh \
         /work/magiclantern_simplified/platform/5D2.212/build/magiclantern.zip /work/qemu-eos-build/qemu-img /work/qemu-run
-    qemu/run_5d2.sh boot          # pantalla en vnc://localhost:5900
+    qemu/run_5d2.sh boot          # pantalla en vnc://127.0.0.1:5901 (clave 5d2ml)
     qemu/qemu_cmd.py sendkey delete   # botón borrar = menú ML
     qemu/qemu_cmd.py screendump /work/qemu-run/shot.ppm
     docker rm -f qemu5d2          # apagar
