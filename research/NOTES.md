@@ -36,3 +36,25 @@ del H.264 acepta alto completo.
 ## Open gate (src/opengate.c, parte del core en la rama clean)
 Recorte 0..1239, reducir 31:27 => param (4, 607). Salida 1920x1080 con el
 3:2 completo comprimido verticalmente; estirar alto x1.178 (1920x1272).
+
+## LiveView (pantalla) y marco 3:2
+SetIntermediatePass_x1 (FFCAB548, LiveView en espera): entrada 1872x1240 sin
+recorte, H 64:117 (1872 -> 1024), V 17:31 (1240 -> 680) => sensor completo.
+
+Medido en cámara (volcados de BMP y YUV, modo video 1080, LCD):
+- La imagen de LV ocupa solo las filas 0..424 (720x425, sensor completo
+  achatado); filas 425..479 del YUV en cero: ahí va la línea de info de Canon
+  (texto blanco en el BMP).
+- Máscara 16:9 de Canon en el BMP, color 0x03 (negro semitransparente), filas
+  0..32 y 391..424 = las 94 filas de sensor de cada lado (94/1240*425 = 32).
+- Igual en espera y grabando. Canon redibuja todo el BMP seguido (exposición,
+  inicio de grabación), por eso el bucle va cada 30 ms con un chequeo barato.
+
+src/opengate.c ("LiveView 3:2 frame", default ON): en LV de video 1080, sin
+zoom ni monitor externo y con la pantalla de LV de Canon arriba, borra los
+colores que cubren >= 1/3 de una fila en las franjas 0..37 y 387..424, y
+dibuja esquinas en los bordes de la imagen (0..424) solo sobre píxeles
+transparentes. Probado en cámara: OK en espera y grabando; al arrancar la
+grabación la franja de arriba parpadea un par de veces (aceptado así).
+Las medidas salieron de volcados de BMP/YUV a ML/LOGS (código de diagnóstico
+ya quitado; script de análisis fuera del repo: 5d/analysis/og_dump.py).
