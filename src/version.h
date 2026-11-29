@@ -25,6 +25,11 @@
  * Boston, MA  02110-1301, USA.
  */
 
+/* Name shown on screen (menu, version info). Platforms may override it in features.h. */
+#ifndef ML_BRAND_NAME
+#define ML_BRAND_NAME "Magic Lantern"
+#endif
+
 extern const char build_version[];
 extern const char build_id[];
 extern const char build_date[];

@@ -3346,7 +3346,7 @@ extern MENU_UPDATE_FUNC(lcd_release_display);
 
 extern int voice_tags; // beep.c
 
-static struct menu_entry shoot_menus[] = {
+static struct menu_entry shoot_menus[] __attribute__((unused)) = {
     #ifdef FEATURE_HDR_BRACKETING
     {
         .name = "Advanced Bracket",
@@ -6206,7 +6206,9 @@ static void shoot_init()
 {
     set_maindial_sem = create_named_semaphore("set_maindial_sem", SEM_CREATE_UNLOCKED);
 
+    #ifndef CONFIG_MINIMAL_MENUS
     menu_add( "Shoot", shoot_menus, COUNT(shoot_menus) );
+    #endif
     menu_add( "Expo", expo_menus, COUNT(expo_menus) );
     
     //~ menu_add( "Tweaks", vid_menus, COUNT(vid_menus) );

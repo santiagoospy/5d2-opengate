@@ -208,6 +208,11 @@ $(BUILD_DIR)/magiclantern.zip: zip_contents | $(BUILD_DIR)
 ifeq ($(IS_PLATFORM_LEVEL_BUILD), true)
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
+else ifeq ($(ML_ZIP_MINIMAL), y)
+# Minimal zip (e.g. 5D2 OpenGate): no modules, scripts, cropmarks or LUTs
+$(BUILD_DIR):
+	@mkdir -p $(BUILD_DIR)
+	@mkdir -p $(BUILD_DIR)/zip/ML/fonts
 else
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
@@ -222,6 +227,10 @@ $(BUILD_DIR):
 endif
 
 # copy in files that are never rebuilt
+ifeq ($(ML_ZIP_MINIMAL), y)
+$(ZIP_DIR): | $(BUILD_DIR)
+	$(CP) $(TOP_DIR)/data/fonts/*.rbf $(BUILD_DIR)/zip/ML/fonts
+else
 $(ZIP_DIR): | $(BUILD_DIR)
 	$(CP) $(TOP_DIR)/data/cropmks/*.bmp $(BUILD_DIR)/zip/ML/cropmks
 	$(CP) $(TOP_DIR)/data/vram/*.lut $(BUILD_DIR)/zip/ML/data
@@ -230,6 +239,7 @@ $(ZIP_DIR): | $(BUILD_DIR)
 	$(CP) $(TOP_DIR)/scripts/*.lua $(BUILD_DIR)/zip/ML/scripts
 	$(CP) $(TOP_DIR)/scripts/lib/*.lua $(BUILD_DIR)/zip/ML/scripts/lib
 	-$(CP) $(TOP_DIR)/doc/README.user $(BUILD_DIR)/zip/ML/README
+endif
 
 zip_contents:: $(ZIP_DIR) $(BUILD_DIR)/autoexec.bin $(BUILD_DIR)/magiclantern.bin | $(BUILD_DIR)
 	$(CP) $(BUILD_DIR)/autoexec.bin $(ZIP_DIR)/

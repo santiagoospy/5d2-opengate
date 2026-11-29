@@ -30,7 +30,7 @@ mdeltree -i "$IMG" ::/ML 2>/dev/null || true
 mcopy -s -o -i "$IMG" "$TMP/files/"* ::/
 
 # opcional: EXTRA_DIR=<dir> copia su contenido a la raíz de la tarjeta
-# (ej. ML/SETTINGS/opengate.en para cargar módulos sin pasar por el menú)
+# (ej. ML/SETTINGS/magic.cfg con una config de prueba)
 if [ -n "${EXTRA_DIR:-}" ] && [ -d "$EXTRA_DIR" ]; then
     mcopy -s -o -i "$IMG" "$EXTRA_DIR/"* ::/
 fi

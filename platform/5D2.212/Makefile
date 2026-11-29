@@ -17,7 +17,12 @@ ML_BOOT_OBJ = boot-d45.o
 #
 RESTARTSTART = 0x4E000
 
-ML_SRC_EXTRA_OBJS = $(BUILD_DIR)/afma.o $(BUILD_DIR)/asm.o
+# 5D2 OpenGate: no module loader / TCC, open gate is built into the core
+override CONFIG_MODULES = n
+override CONFIG_TCC = n
+ML_ZIP_MINIMAL = y
+
+ML_SRC_EXTRA_OBJS = $(BUILD_DIR)/afma.o $(BUILD_DIR)/asm.o $(BUILD_DIR)/opengate.o
 
 include ../Makefile
 .DEFAULT_GOAL := $(BUILD_DIR)/cam_complete

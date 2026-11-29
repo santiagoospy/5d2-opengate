@@ -560,7 +560,7 @@ static void save_crash_log()
     {
         my_fprintf(f, "%s\n", get_assert_msg());
         my_fprintf(f,
-            "Magic Lantern version: %s\n"
+            ML_BRAND_NAME " version: %s\n"
             "Git commit: %s\n"
             "Built on %s by %s.\n",
             build_version,
@@ -978,6 +978,7 @@ static struct menu_entry debug_menus[] = {
         .help = "Dialog templates (up/dn) and color palettes (left/right)"
     },*/
 #endif
+#ifndef CONFIG_MINIMAL_MENUS
     {
         .name        = "Dump ROM and RAM",
         .priv        = dump_rom_task,
@@ -996,6 +997,7 @@ static struct menu_entry debug_menus[] = {
         .select      = run_in_separate_task,
         .help = "Dump all image buffers (LV, HD, RAW) from current video mode."
     },
+#endif
 #ifdef FEATURE_UNMOUNT_SD_CARD
     {
         .name        = "Unmount SD card",
@@ -1164,7 +1166,7 @@ static struct menu_entry debug_menus[] = {
         //.essential = FOR_MOVIE | FOR_PHOTO,
     },
     #endif
-#ifdef CONFIG_BATTERY_INFO
+#if defined(CONFIG_BATTERY_INFO) && !defined(CONFIG_MINIMAL_MENUS)
     {
         .name = "Battery level",
         .update = batt_display,
@@ -1836,8 +1838,10 @@ void debug_menu_init()
     menu_add( "Prefs", livev_cfg_menus,  1);
     #endif
 
+    #ifndef CONFIG_MINIMAL_MENUS
     crop_factor_menu_init();
     customize_menu_init();
+    #endif
     menu_add( "Debug", debug_menus, COUNT(debug_menus) );
     
     #ifdef FEATURE_SHOW_FREE_MEMORY

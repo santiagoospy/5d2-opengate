@@ -33,6 +33,6 @@ del H.264 acepta alto completo.
 - param = (k, round(2^(k+10)/D)), D = parte de salida, k = ceil(log2 D) - 1
   (verificado en las ~30 tablas de la ROM)
 
-## Open gate (módulo modules/opengate)
+## Open gate (src/opengate.c, parte del core en la rama clean)
 Recorte 0..1239, reducir 31:27 => param (4, 607). Salida 1920x1080 con el
 3:2 completo comprimido verticalmente; estirar alto x1.178 (1920x1272).

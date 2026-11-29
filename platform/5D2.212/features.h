@@ -1,9 +1,22 @@
-#include "all_features.h"
+/*
+ * 5D2 OpenGate: minimal feature set.
+ *
+ * Only the ML core (menu, config, patching) plus the built-in open gate
+ * H.264 patch (src/opengate.c). Everything else from all_features.h is
+ * left out on purpose.
+ */
 
-#define FEATURE_LV_BUTTON_PROTECT // works even without the Q menu present
-#define FEATURE_REC_NOTIFY_BEEP
-#undef FEATURE_FLASH_TWEAKS // no built-in flash
-#undef FEATURE_FLASH_NOFLASH
+#define ML_BRAND_NAME "5D2 OpenGate"
 
+/* ROMs are already backed up; don't write ROM0/ROM1 to the card at boot */
+#undef CONFIG_AUTOBACKUP_ROM
 
-#define FEATURE_LV_FOCUS_BOX_SNAP_TO_X5_RAW
+/* developer task/CPU monitor, not needed */
+#undef CONFIG_TSKMON
+
+/* personal build: no daily "development snapshot" screen when opening the menu */
+#define CONFIG_RELEASE_BUILD
+
+/* hide core menus that are always built (DOF, lens info, dumps, shoot prefs...);
+ * only Movie (Open Gate), Prefs (config), Debug (memory patches) and Help remain */
+#define CONFIG_MINIMAL_MENUS

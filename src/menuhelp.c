@@ -41,7 +41,7 @@ draw_beta_warning()
 {
     bmp_fill(COLOR_BLACK, 0, 0, 720, 480);
 
-    bmp_printf(FONT_CANON, 242, 53, "Magic Lantern");
+    bmp_printf(FONT_CANON, 360 - bmp_string_width(FONT_CANON, ML_BRAND_NAME) / 2, 53, ML_BRAND_NAME);
 
     bmp_printf(FONT_MED | FONT_ALIGN_CENTER, 360, 150, "This is a development snapshot for testing purposes.");
 
@@ -54,7 +54,7 @@ draw_beta_warning()
     bmp_printf(FONT_MED | FONT_ALIGN_CENTER, 360, 350, "(Press any camera button to enter ML settings)");
 
     big_bmp_printf(FONT_MED,  10,  410,
-        "Magic Lantern version: %s\n"
+        ML_BRAND_NAME " version: %s\n"
         "Git commit: %s\n"
         "Built on %s by %s.",
         build_version,
