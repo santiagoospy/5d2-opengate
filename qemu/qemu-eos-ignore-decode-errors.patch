@@ -1,0 +1,39 @@
+diff --git a/accel/tcg/cputlb.c b/accel/tcg/cputlb.c
+index 03f3ec3..b1babb1 100644
+--- a/accel/tcg/cputlb.c
++++ b/accel/tcg/cputlb.c
+@@ -938,7 +938,16 @@ static uint64_t io_readx(CPUArchState *env, CPUIOTLBEntry *iotlbentry,
+     r = memory_region_dispatch_read(mr, mr_offset, &val, op, iotlbentry->attrs);
+     if (r == MEMTX_DECODE_ERROR) {
+         cpu_dump_state(cpu, stderr, 0);
+-        assert(0);
++        /* 5d2-opengate: optionally tolerate invalid reads (e.g. 5D2 PTP
++         * callback dereferencing an uninitialised object under emulation) */
++        if (getenv("QEMU_EOS_IGNORE_DECODE_ERR")) {
++            fprintf(stderr, "[5d2-opengate] ignoring invalid read at "
++                    TARGET_FMT_lx ", returning 0\n", addr);
++            val = 0;
++            r = MEMTX_OK;
++        } else {
++            assert(0);
++        }
+     }
+     if (r != MEMTX_OK) {
+         hwaddr physaddr = mr_offset +
+@@ -981,7 +990,15 @@ static void io_writex(CPUArchState *env, CPUIOTLBEntry *iotlbentry,
+     r = memory_region_dispatch_write(mr, mr_offset, val, op, iotlbentry->attrs);
+     if (r == MEMTX_DECODE_ERROR) {
+         cpu_dump_state(cpu, stderr, 0);
+-        assert(0);
++        /* 5d2-opengate: optionally tolerate invalid writes (e.g. 5D2 HDMI
++         * hardware that qemu-eos doesn't model) */
++        if (getenv("QEMU_EOS_IGNORE_DECODE_ERR")) {
++            fprintf(stderr, "[5d2-opengate] ignoring invalid write at "
++                    TARGET_FMT_lx "\n", addr);
++            r = MEMTX_OK;
++        } else {
++            assert(0);
++        }
+     }
+     if (r != MEMTX_OK) {
+         hwaddr physaddr = mr_offset +
