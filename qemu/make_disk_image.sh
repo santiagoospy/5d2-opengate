@@ -29,6 +29,12 @@ mdel -i "$IMG" ::/autoexec.bin 2>/dev/null || true
 mdeltree -i "$IMG" ::/ML 2>/dev/null || true
 mcopy -s -o -i "$IMG" "$TMP/files/"* ::/
 
+# opcional: EXTRA_DIR=<dir> copia su contenido a la raíz de la tarjeta
+# (ej. ML/SETTINGS/opengate.en para cargar módulos sin pasar por el menú)
+if [ -n "${EXTRA_DIR:-}" ] && [ -d "$EXTRA_DIR" ]; then
+    mcopy -s -o -i "$IMG" "$EXTRA_DIR/"* ::/
+fi
+
 mkdir -p "$OUT"
 "$QEMU_IMG" convert -f raw -O qcow2 "$TMP/card.img" "$OUT/sd.qcow2"
 cp "$OUT/sd.qcow2" "$OUT/cf.qcow2"
