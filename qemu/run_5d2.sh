@@ -10,7 +10,7 @@ MODE="${1:-boot}"
 BOOT=1; [ "$MODE" = "noboot" ] && BOOT=0
 
 docker rm -f qemu5d2 >/dev/null 2>&1 || true
-docker run -d --name qemu5d2 -p 5901:5900 -p 4444:4444 \
+docker run -d --name qemu5d2 -p 127.0.0.1:5901:5900 -p 127.0.0.1:4444:4444 \
   -v "$ROOT":/work -w /work/qemu-run qemu-eos-env \
   bash -c "QEMU_EOS_IGNORE_DECODE_ERR=1 QEMU_EOS_WORKDIR=/work/roms /work/qemu-eos-build/arm-softmmu/qemu-system-arm \
     -drive if=sd,file=/work/qemu-run/sd.qcow2 \
