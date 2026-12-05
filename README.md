@@ -44,10 +44,11 @@ Status
 |---|---|
 | Open Gate recording | camera |
 | 3:2 LiveView guide | camera (top bar flickers briefly when recording starts) |
-| Fixed CBR 1.5x and one-button menu, as built here | emulator only |
+| Fixed CBR 1.5x bitrate | camera |
+| One-button menu | camera |
 
-The emulator has no LiveView or recording. Long takes, audio at the higher
-bitrate and external monitors have not been tested systematically.
+Long takes, audio at the higher bitrate and external monitors have not been
+tested systematically.
 
 Build
 -----
