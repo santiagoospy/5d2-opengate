@@ -31,6 +31,9 @@
 #include "lens.h"
 #include "font.h"
 #include "menu.h"
+#ifdef CONFIG_OPENGATE_UI
+#include "opengate.h"
+#endif
 #include "beep.h"
 #include "zebra.h"
 #include "focus.h"
@@ -4793,7 +4796,11 @@ menu_redraw_do()
         }
         //~ prev_z = z;
         
+        #ifdef CONFIG_OPENGATE_UI
+        og_ui_draw();
+        #else
         menus_display( menus, 0, 0 ); 
+        #endif
 
         if (!menu_lv_transparent_mode && !SUBMENU_OR_EDIT && !junkie_mode)
         {
@@ -5210,6 +5217,26 @@ handle_ml_menu_keys(struct event * event)
     // Find the selected menu or submenu (should be cached?)
     struct menu * menu = get_current_menu_or_submenu();
     
+#ifdef CONFIG_OPENGATE_UI
+    /* single custom screen: none of the regular menu navigation applies */
+    switch (og_ui_key(event->param))
+    {
+        case OG_UI_CLOSE:
+            give_semaphore(gui_sem);
+            return 0;
+        case OG_UI_CLOSE_PASS:
+            redraw_flood_stop = 1;
+            give_semaphore(gui_sem);
+            return 1;
+        case OG_UI_HANDLED:
+            menu_redraw_full();
+            keyrepeat_ack(event->param);
+            return 0;
+        default:
+            return 1;
+    }
+#endif
+
     int button_code = event->param;
 #if defined(CONFIG_60D) || defined(CONFIG_600D) || defined(CONFIG_7D) // Q not working while recording, use INFO instead
     if (button_code == BGMT_INFO && RECORDING)

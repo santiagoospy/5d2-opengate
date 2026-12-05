@@ -16,8 +16,14 @@
 
 //----------------begin qscale-----------------
 static CONFIG_INT( "h264.qscale", qscale_neg, 8 );
+#ifdef CONFIG_FIXED_CBR_FACTOR
+/* not user settings: ignore whatever the config file says */
+static int bitrate_mode = 1;    // CBR
+static int bitrate_factor = CONFIG_FIXED_CBR_FACTOR;
+#else
 static CONFIG_INT( "h264.bitrate-mode", bitrate_mode, 1 ); // off, CBR, VBR
 static CONFIG_INT( "h264.bitrate-factor", bitrate_factor, 10 );
+#endif
 static CONFIG_INT( "time.indicator", time_indicator, 3); // 0 = off, 1 = current clip length, 2 = time remaining until filling the card, 3 = time remaining until 4GB
 static CONFIG_INT( "bitrate.indicator", bitrate_indicator, 0);
 static CONFIG_INT( "hibr.wav.record", cfg_hibr_wav_record, 0);
@@ -517,7 +523,7 @@ void movie_indicators_show()
 
 
 #ifdef FEATURE_NITRATE
-static struct menu_entry mov_menus[] = {
+static __attribute__((unused)) struct menu_entry mov_menus[] = {
     {
         .name = "Bit Rate",
         .priv = &bitrate_mode,
@@ -613,7 +619,9 @@ static struct lvinfo_item info_item[] = {
 static void bitrate_init()
 {
     lvinfo_add_item(info_item);
+    #ifndef CONFIG_FIXED_CBR_FACTOR
     menu_add( "Movie", mov_menus, COUNT(mov_menus) );
+    #endif
     menu_add( "Movie Tweaks", mov_tweak_menus, COUNT(mov_tweak_menus) );
     #ifdef FEATURE_NITRATE_WAV_RECORD
     menu_add( "Audio", wav_menus, COUNT(wav_menus) );

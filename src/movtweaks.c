@@ -1077,7 +1077,8 @@ static struct menu_entry mov_menus[] = {
 };
 
 // Only create this menu if the cam has any feature that needs it
-#if defined(FEATURE_NITRATE) || defined(FEATURE_MOVIE_RESTART) \
+// (bitrate.c only adds "Time Indicator" here, and only with FEATURE_REC_INDICATOR)
+#if (defined(FEATURE_NITRATE) && defined(FEATURE_REC_INDICATOR)) || defined(FEATURE_MOVIE_RESTART) \
     || defined(FEATURE_REC_NOTIFY) || defined(FEATURE_FORCE_LIVEVIEW) \
     || defined(FEATURE_SHUTTER_LOCK) || defined(FEATURE_MOVIE_LOGGING)
 static struct menu_entry movie_tweaks_menus[] = {

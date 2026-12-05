@@ -40,6 +40,8 @@
 #include <propvalues.h>
 #include <version.h>
 #include <zebra.h>
+#include <gui.h>
+#include "opengate.h"
 
 #ifndef CONFIG_5D2_212
 #error "opengate: only for 5D Mark II firmware 2.1.2"
@@ -75,7 +77,11 @@ static struct patch og_patches[] =
 };
 
 static CONFIG_INT("opengate.enabled", og_enabled, 1);
+#ifdef CONFIG_OPENGATE_UI
+static int og_lv_frame = 1;     /* no button for it: always on, ignore old config values */
+#else
 static CONFIG_INT("opengate.lv_frame", og_lv_frame, 1);
+#endif
 
 static int og_applied = 0;
 static int og_last_error = 0;
@@ -145,6 +151,110 @@ static MENU_UPDATE_FUNC(og_frame_update)
         MENU_SET_WARNING(MENU_WARN_INFO, "Changes apply after leaving and re-entering LiveView.");
     }
 }
+
+#ifdef CONFIG_OPENGATE_UI
+/* ---- menu screen: one big button ---------------------------------------- */
+
+#define OG_BTN_W    280
+#define OG_BTN_H    190
+#define OG_BTN_X    ((720 - OG_BTN_W) / 2)
+#define OG_BTN_Y    105
+
+static void og_ui_text(int font, int fg, int bg, int y, const char * text)
+{
+    int fnt = FONT(font, fg, bg);
+    bmp_printf(fnt, 360 - bmp_string_width(fnt, text) / 2, y, "%s", text);
+}
+
+void og_ui_draw(void)
+{
+    const int error = og_enabled && !og_applied;
+    const int pending = lv && og_lv_active != og_applied;
+    const int bg = error ? COLOR_RED : og_enabled ? COLOR_BLUE : COLOR_GRAY(20);
+
+    bmp_fill(COLOR_BLACK, 0, 0, 720, 480);
+    og_ui_text(FONT_LARGE, COLOR_WHITE, COLOR_BLACK, 35, ML_BRAND_NAME);
+
+    /* the only control, so it is always the selected one */
+    bmp_fill(bg, OG_BTN_X, OG_BTN_Y, OG_BTN_W, OG_BTN_H);
+    for (int i = 1; i <= 5; i++)
+    {
+        bmp_draw_rect(COLOR_YELLOW, OG_BTN_X - i, OG_BTN_Y - i, OG_BTN_W + 2*i - 1, OG_BTN_H + 2*i - 1);
+    }
+    og_ui_text(FONT_LARGE, COLOR_WHITE, bg, OG_BTN_Y + 20,  "OPEN GATE");
+    og_ui_text(FONT_CANON, COLOR_WHITE, bg, OG_BTN_Y + 78,  error ? "ERROR" : og_enabled ? "ON" : "OFF");
+    og_ui_text(FONT_MED,   COLOR_WHITE, bg, OG_BTN_Y + 145, og_enabled ? "3:2 full sensor" : "16:9 Canon");
+
+    /* one status line: the most important thing first */
+    const char * status = "";
+    int status_color = COLOR_GRAY(60);
+    if (error)
+    {
+        status = "Patch failed, recording is normal 16:9";
+        status_color = COLOR_RED;
+    }
+    else if (RECORDING_H264)
+    {
+        status = "Stop recording to change Open Gate";
+        status_color = COLOR_YELLOW;
+    }
+    else if (pending)
+    {
+        status = "Leave and re-enter LiveView to apply";
+        status_color = COLOR_YELLOW;
+    }
+    else if (og_enabled)
+    {
+        status = "In post: stretch height x1.178";
+    }
+    og_ui_text(FONT_MED_LARGE, status_color, COLOR_BLACK, 335, status);
+
+    og_ui_text(FONT_MED, COLOR_GRAY(60), COLOR_BLACK, 385, "Bitrate: CBR 1.5x (fixed)");
+    og_ui_text(FONT_MED, COLOR_GRAY(40), COLOR_BLACK, 440, "SET: on / off    TRASH: exit");
+}
+
+int og_ui_key(int button_code)
+{
+    switch (button_code)
+    {
+        case BGMT_PRESS_SET:
+#ifdef BGMT_JOY_CENTER
+        case BGMT_JOY_CENTER:
+#endif
+            if (!RECORDING_H264) og_toggle(0, 1);
+            return OG_UI_HANDLED;
+
+        case BGMT_MENU:
+            return OG_UI_CLOSE;
+
+        case BGMT_PRESS_HALFSHUTTER:
+            return OG_UI_CLOSE_PASS;
+
+        /* nothing to navigate, but keep Canon from reacting underneath */
+        case BGMT_UNPRESS_SET:
+        case BGMT_WHEEL_UP:
+        case BGMT_WHEEL_DOWN:
+        case BGMT_WHEEL_LEFT:
+        case BGMT_WHEEL_RIGHT:
+        case BGMT_PRESS_UP:
+        case BGMT_PRESS_DOWN:
+        case BGMT_PRESS_LEFT:
+        case BGMT_PRESS_RIGHT:
+        case BGMT_PRESS_UP_LEFT:
+        case BGMT_PRESS_UP_RIGHT:
+        case BGMT_PRESS_DOWN_LEFT:
+        case BGMT_PRESS_DOWN_RIGHT:
+        case BGMT_INFO:
+        case BGMT_PLAY:
+        case BGMT_LV:
+        case BGMT_PRESS_ZOOM_IN:
+            return OG_UI_HANDLED;
+
+        default:
+            return OG_UI_IGNORED;
+    }
+}
+#endif /* CONFIG_OPENGATE_UI */
 
 static struct menu_entry og_menu[] =
 {

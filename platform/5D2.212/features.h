@@ -20,3 +20,11 @@
 /* hide core menus that are always built (DOF, lens info, dumps, shoot prefs...);
  * only Movie (Open Gate), Prefs (config), Debug (memory patches) and Help remain */
 #define CONFIG_MINIMAL_MENUS
+
+/* H.264 bitrate control (src/bitrate.c), fixed at CBR 1.5x (see below).
+ * Open gate packs 1240 sensor rows into the same 1080p frame, so it wants more bits. */
+#define FEATURE_NITRATE
+#define CONFIG_FIXED_CBR_FACTOR 15  /* in tenths: 1.5x Canon's bitrate, no menu */
+
+/* Replace the ML menu with a single screen with big buttons (src/opengate.c) */
+#define CONFIG_OPENGATE_UI
