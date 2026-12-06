@@ -5229,6 +5229,7 @@ handle_ml_menu_keys(struct event * event)
             give_semaphore(gui_sem);
             return 1;
         case OG_UI_HANDLED:
+            config_dirty = 1;       /* the screen's switches live in config variables */
             menu_redraw_full();
             keyrepeat_ack(event->param);
             return 0;

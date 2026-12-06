@@ -1,31 +1,42 @@
 /*
- * rawlift: lift the green photosites in the shadows of a packed 14-bit raw
- * frame (5D Mark II full resolution). Pure C so it can be tested on a PC.
+ * photolook: green shadow lift and film grain on a packed 14-bit raw frame
+ * (5D Mark II full resolution). Pure C so it can be tested on a PC.
  *
  * 8 pixels are stored in 7 little-endian 16-bit words, MSB first
  * (same layout as struct raw_pixblock in raw.h).
  */
-#ifndef _rawlift_h_
-#define _rawlift_h_
+#ifndef _photolook_h_
+#define _photolook_h_
 
 #include <stdint.h>
 
-#define RL_BLACK     1024
-#define RL_FLAT      400                    /* full lift up to here above black */
-#define RL_FADE_END  1200                   /* no lift from here above black */
-#define RL_LUT_SIZE  (RL_BLACK + RL_FADE_END)
+/* optional per-phase timing, for performance work only */
+#ifdef PL_PROFILE
+enum { PL_P_NOISE, PL_P_IN, PL_P_PX, PL_P_OUT, PL_P_N };
+static uint32_t pl_prof[PL_P_N];
+#define PL_TIC()    uint32_t pl_t = PL_NOW()
+#define PL_TOC(i)   do { uint32_t pl_n = PL_NOW(); pl_prof[i] += pl_n - pl_t; pl_t = pl_n; } while (0)
+#else
+#define PL_TIC()
+#define PL_TOC(i)
+#endif
+
+#define PL_BLACK     1024
+#define PL_FLAT      400                    /* full lift up to here above black */
+#define PL_FADE_END  1200                   /* no lift from here above black */
+#define PL_LUT_SIZE  (PL_BLACK + PL_FADE_END)
 
 /*
- * lut[v] for raw values v < RL_LUT_SIZE; brighter pixels are left alone.
+ * lut[v] for raw values v < PL_LUT_SIZE; brighter pixels are left alone.
  * gain: digital gain Canon applies after the point where we edit the raw
  * (amount and thresholds are given after that gain).
  */
-static void rl_build_lut(uint16_t * lut, int amount, int gain)
+static void pl_build_lut(uint16_t * lut, int amount, int gain)
 {
-    const int span = RL_FADE_END - RL_FLAT;
-    for (int v = 0; v < RL_LUT_SIZE; v++)
+    const int span = PL_FADE_END - PL_FLAT;
+    for (int v = 0; v < PL_LUT_SIZE; v++)
     {
-        int x = (v - RL_BLACK) * gain - RL_FLAT;    /* position inside the fade */
+        int x = (v - PL_BLACK) * gain - PL_FLAT;    /* position inside the fade */
         int lift = amount;
         if (x >= span)
         {
@@ -41,84 +52,12 @@ static void rl_build_lut(uint16_t * lut, int amount, int gain)
     }
 }
 
-#define RL_PIXEL(v) do { if ((v) < RL_LUT_SIZE) { (v) = lut[(v)]; changed = 1; } } while (0)
-
-/* one 8-pixel block; phase = index (0 or 1) of the first green pixel */
-static inline int rl_block(uint16_t * w, int phase, const uint16_t * lut)
-{
-    int changed = 0;
-    if (phase == 0)         /* pixels a c e g */
-    {
-        uint32_t a = w[0] >> 2;
-        uint32_t c = ((w[1] & 0x000F) << 10) | (w[2] >> 6);
-        uint32_t e = ((w[3] & 0x00FF) << 6)  | (w[4] >> 10);
-        uint32_t g = ((w[5] & 0x0FFF) << 2)  | (w[6] >> 14);
-        RL_PIXEL(a); RL_PIXEL(c); RL_PIXEL(e); RL_PIXEL(g);
-        if (changed)
-        {
-            w[0] = (w[0] & 0x0003) | (a << 2);
-            w[1] = (w[1] & 0xFFF0) | (c >> 10);
-            w[2] = (w[2] & 0x003F) | ((c & 0x03FF) << 6);
-            w[3] = (w[3] & 0xFF00) | (e >> 6);
-            w[4] = (w[4] & 0x03FF) | ((e & 0x003F) << 10);
-            w[5] = (w[5] & 0xF000) | (g >> 2);
-            w[6] = (w[6] & 0x3FFF) | ((g & 0x0003) << 14);
-        }
-    }
-    else                    /* pixels b d f h */
-    {
-        uint32_t b = ((w[0] & 0x0003) << 12) | (w[1] >> 4);
-        uint32_t d = ((w[2] & 0x003F) << 8)  | (w[3] >> 8);
-        uint32_t f = ((w[4] & 0x03FF) << 4)  | (w[5] >> 12);
-        uint32_t h = w[6] & 0x3FFF;
-        RL_PIXEL(b); RL_PIXEL(d); RL_PIXEL(f); RL_PIXEL(h);
-        if (changed)
-        {
-            w[0] = (w[0] & 0xFFFC) | (b >> 12);
-            w[1] = (w[1] & 0x000F) | ((b & 0x0FFF) << 4);
-            w[2] = (w[2] & 0xFFC0) | (d >> 8);
-            w[3] = (w[3] & 0x00FF) | ((d & 0x00FF) << 8);
-            w[4] = (w[4] & 0xFC00) | (f >> 4);
-            w[5] = (w[5] & 0x0FFF) | ((f & 0x000F) << 12);
-            w[6] = (w[6] & 0xC000) | h;
-        }
-    }
-    return changed;
-}
-
-/*
- * Rows y0..y1-1, blocks x0..x1-1 (8 pixels each; x0 and x1 even).
- * green: parity of x+y on green photosites.
- * Memory is read and written in 7-word (two block) units, written only
- * when something changed.
- */
-static void rl_process(uint8_t * raw, int pitch, int y0, int y1, int x0, int x1,
-                       int green, const uint16_t * lut)
-{
-    for (int y = y0; y < y1; y++)
-    {
-        int phase = (y ^ green) & 1;
-        volatile uint32_t * p = (volatile uint32_t *)(raw + y * pitch + x0 * 14);
-        for (int x = x0; x < x1; x += 2, p += 7)
-        {
-            union { uint32_t u32[7]; uint16_t u16[14]; } t;
-            for (int i = 0; i < 7; i++) t.u32[i] = p[i];
-            int changed = rl_block(t.u16, phase, lut);
-            changed |= rl_block(t.u16 + 7, phase, lut);
-            if (changed)
-            {
-                for (int i = 0; i < 7; i++) p[i] = t.u32[i];
-            }
-        }
-    }
-}
-
 /*
  * Find the green diagonal from the data: on a Bayer sensor the two green
  * positions of the 2x2 cell read (almost) the same, red and blue do not.
  * Fills mean[0..3] for (y&1, x&1) above black; returns the parity of x+y.
  */
-static int rl_find_green(const uint8_t * raw, int pitch, int y0, int y1, int x0, int x1, int * mean)
+static int pl_find_green(const uint8_t * raw, int pitch, int y0, int y1, int x0, int x1, int * mean)
 {
     int sum[4] = {0, 0, 0, 0};
     int count = 0;
@@ -131,8 +70,8 @@ static int rl_find_green(const uint8_t * raw, int pitch, int y0, int y1, int x0,
                 const volatile uint16_t * w = (const volatile uint16_t *)(raw + (y + dy) * pitch + x * 14);
                 int a = w[0] >> 2;
                 int b = ((w[0] & 0x0003) << 12) | (w[1] >> 4);
-                sum[((y + dy) & 1) * 2 + 0] += a - RL_BLACK;
-                sum[((y + dy) & 1) * 2 + 1] += b - RL_BLACK;
+                sum[((y + dy) & 1) * 2 + 0] += a - PL_BLACK;
+                sum[((y + dy) & 1) * 2 + 1] += b - PL_BLACK;
             }
             count++;
         }
@@ -154,26 +93,26 @@ static int rl_find_green(const uint8_t * raw, int pitch, int y0, int y1, int x0,
  */
 #include <string.h>
 
-#define RL_GS_SIZE   1024                   /* indexed by raw value >> 4 */
-#define RL_MAX_W     5792
-#define RL_HALF      (RL_MAX_W / 2)
+#define PL_GS_SIZE   1024                   /* indexed by raw value >> 4 */
+#define PL_MAX_W     5792
+#define PL_HALF      (PL_MAX_W / 2)
 
-struct rl_grain
+struct pl_grain
 {
     uint32_t rnd;
     int next;                       /* ring position of the next noise row */
     int ready;                      /* coarse row index held in smooth[1] */
-    int16_t ring[3][RL_HALF];       /* horizontally smoothed white noise */
-    int16_t smooth[3][RL_HALF];     /* coarse rows k-1, k, k+1 */
-    int8_t line[RL_MAX_W];          /* noise for the current photo row */
+    int16_t ring[3][PL_HALF];       /* horizontally smoothed white noise */
+    int16_t smooth[3][PL_HALF];     /* coarse rows k-1, k, k+1 */
+    int8_t line[PL_MAX_W];          /* noise for the current photo row */
 };
 
 /* gs[v>>4]: noise scale for raw value v; strength: relative noise in 1/1000 */
-static void rl_build_grain(int32_t * gs, int strength, int gain)
+static void pl_build_grain(int32_t * gs, int strength, int gain)
 {
-    for (int i = 0; i < RL_GS_SIZE; i++)
+    for (int i = 0; i < PL_GS_SIZE; i++)
     {
-        int s = i * 16 + 8 - RL_BLACK;
+        int s = i * 16 + 8 - PL_BLACK;
         if (s < 0) s = 0;
         int sg = s * gain;                      /* brightness after Canon's gain */
         /* full in the shadows, 55% from 2000, 35% from 5000 up (measured on
@@ -188,12 +127,12 @@ static void rl_build_grain(int32_t * gs, int strength, int gain)
 }
 
 /* one more row of white noise, smoothed horizontally with 1 6 1 */
-static void rl_noise_row(struct rl_grain * g)
+static void pl_noise_row(struct pl_grain * g)
 {
     int16_t * out = g->ring[g->next];
     uint32_t r = g->rnd;
     int a = 0, b = 0, c = 0;
-    for (int i = 0; i < RL_HALF; i++)
+    for (int i = 0; i < PL_HALF; i++)
     {
         r ^= r << 13; r ^= r >> 17; r ^= r << 5;
         a = b; b = c;
@@ -205,27 +144,27 @@ static void rl_noise_row(struct rl_grain * g)
 }
 
 /* next coarse row: vertical 1 6 1 over the last three noise rows */
-static void rl_coarse_row(struct rl_grain * g, int16_t * out)
+static void pl_coarse_row(struct pl_grain * g, int16_t * out)
 {
-    rl_noise_row(g);
+    pl_noise_row(g);
     const int16_t * n0 = g->ring[g->next];              /* oldest */
     const int16_t * n1 = g->ring[(g->next + 1) % 3];
     const int16_t * n2 = g->ring[(g->next + 2) % 3];
-    for (int i = 0; i < RL_HALF; i++) out[i] = (n0[i] + 6 * n1[i] + n2[i]) / 8;
+    for (int i = 0; i < PL_HALF; i++) out[i] = (n0[i] + 6 * n1[i] + n2[i]) / 8;
 }
 
-static void rl_grain_start(struct rl_grain * g, uint32_t seed)
+static void pl_grain_start(struct pl_grain * g, uint32_t seed)
 {
     g->rnd = seed | 1;
     g->next = 0;
     g->ready = -1;
-    rl_noise_row(g);
-    rl_noise_row(g);
-    for (int k = 0; k < 3; k++) rl_coarse_row(g, g->smooth[k]);
+    pl_noise_row(g);
+    pl_noise_row(g);
+    for (int k = 0; k < 3; k++) pl_coarse_row(g, g->smooth[k]);
 }
 
 /* fill g->line for photo row y; rows must be asked for in increasing order */
-static void rl_grain_line(struct rl_grain * g, int y)
+static void pl_grain_line(struct pl_grain * g, int y)
 {
     int k = y >> 1;
     if (g->ready < 0) g->ready = k;
@@ -233,7 +172,7 @@ static void rl_grain_line(struct rl_grain * g, int y)
     {
         memcpy(g->smooth[0], g->smooth[1], sizeof(g->smooth[0]));
         memcpy(g->smooth[1], g->smooth[2], sizeof(g->smooth[1]));
-        rl_coarse_row(g, g->smooth[2]);
+        pl_coarse_row(g, g->smooth[2]);
         g->ready++;
     }
 
@@ -242,9 +181,9 @@ static void rl_grain_line(struct rl_grain * g, int y)
     const int16_t * there = g->smooth[(y & 1) ? 2 : 0];
     int prev = (3 * here[0] + there[0] + 2) >> 2;
     int cur = prev;
-    for (int i = 0; i < RL_HALF; i++)
+    for (int i = 0; i < PL_HALF; i++)
     {
-        int next = (i + 1 < RL_HALF) ? (3 * here[i+1] + there[i+1] + 2) >> 2 : cur;
+        int next = (i + 1 < PL_HALF) ? (3 * here[i+1] + there[i+1] + 2) >> 2 : cur;
         /* *45/64 brings the standard deviation to ~32 */
         int left = (((3 * cur + prev + 2) >> 2) * 45 + 32) >> 6;
         int right = (((3 * cur + next + 2) >> 2) * 45 + 32) >> 6;
@@ -260,17 +199,20 @@ static void rl_grain_line(struct rl_grain * g, int y)
  * x0..x1-1 (x0 and x1 even). Rows are copied to rowbuf (cacheable, pitch
  * bytes, word aligned), processed there and copied back.
  */
-static void rl_process_grain(uint8_t * raw, int pitch, int y0, int y1, int x0, int x1,
+static void pl_process_grain(uint8_t * raw, int pitch, int y0, int y1, int x0, int x1,
                              int green, const uint16_t * lut, const int32_t * gs,
-                             struct rl_grain * g, uint32_t * rowbuf)
+                             struct pl_grain * g, uint32_t * rowbuf)
 {
     const int bytes = (x1 - x0) * 14;
     for (int y = y0; y < y1; y++)
     {
         int phase = (y ^ green) & 1;
-        rl_grain_line(g, y);
+        PL_TIC();
+        pl_grain_line(g, y);
+        PL_TOC(PL_P_NOISE);
         uint8_t * row = raw + y * pitch + x0 * 14;
         memcpy(rowbuf, row, bytes);
+        PL_TOC(PL_P_IN);
 
         uint16_t * w = (uint16_t *) rowbuf;
         const int8_t * noise = g->line + x0 * 8;
@@ -291,7 +233,7 @@ static void rl_process_grain(uint8_t * raw, int pitch, int y0, int y1, int x0, i
                 int n = v[k];
                 if (n >= 15000) continue;           /* leave clipped pixels clipped */
                 int d = (gs[n >> 4] * noise[k]) >> 10;
-                if ((k & 1) == phase && n < RL_LUT_SIZE) n = lut[n];
+                if ((k & 1) == phase && n < PL_LUT_SIZE) n = lut[n];
                 n += d;
                 if (n < 0) n = 0;
                 if (n > 16383) n = 16383;
@@ -307,7 +249,9 @@ static void rl_process_grain(uint8_t * raw, int pitch, int y0, int y1, int x0, i
             w[6] = ((v[6] & 0x0003) << 14) | v[7];
         }
 
+        PL_TOC(PL_P_PX);
         memcpy(row, rowbuf, bytes);
+        PL_TOC(PL_P_OUT);
     }
 }
 
