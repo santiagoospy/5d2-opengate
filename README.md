@@ -2,8 +2,8 @@
 ============
 
 Open gate (full-sensor 3:2) video in Canon's own H.264 on the **Canon EOS 5D
-Mark II, firmware 2.1.2**. A minimal, single-purpose build based on
-[Magic Lantern](https://www.magiclantern.fm/).
+Mark II, firmware 2.1.2**, plus an optional film look for stills. A minimal
+build based on [Magic Lantern](https://www.magiclantern.fm/).
 
 No raw video: the camera records normal 8-bit H.264 .MOV files.
 
@@ -25,10 +25,26 @@ them into the 1920x1080 frame.
 - **3:2 LiveView guide** (always on with Open Gate): removes Canon's 16:9 mask
   and marks the corners of the recorded frame. Built-in LCD only.
 - **Bitrate** fixed at CBR 1.5x Canon's default. Use a fast card.
-- **One-button menu**: press TRASH to open it, SET to turn Open Gate on or off,
-  TRASH to close. Leave and re-enter LiveView to apply a change.
+- **Photo look** (on by default, can be switched off): see below.
+- **Two-button menu**: press TRASH to open it, LEFT/RIGHT to pick Open Gate or
+  Photo Look, SET to turn the selected one on or off, TRASH to close. Leave and
+  re-enter LiveView to apply an Open Gate change.
 
-Only the 1920x1080 modes are affected.
+Open Gate only affects the 1920x1080 movie modes.
+
+### Photo look (stills)
+
+Lifts the shadows in green and adds soft monochrome film grain to the **JPEG**.
+It edits the raw data in the camera's memory just before Canon develops the
+JPEG, so the CR2 raw data stays untouched (the preview embedded in the CR2 does
+carry the look). The amount is fixed; it is compensated for the digital gain
+Canon applies at high ISO.
+
+It costs time: about **13 s more per photo** at full resolution, and the
+camera is busy meanwhile. It is only applied to full-resolution stills. The
+look was tuned against a picture style set up in the camera (Neutral, contrast
+-4, saturation -2, WB shift towards green); with other settings it will look
+different.
 
 ### Desqueeze in post
 
@@ -45,7 +61,9 @@ Status
 | Open Gate recording | camera |
 | 3:2 LiveView guide | camera (top bar flickers briefly when recording starts) |
 | Fixed CBR 1.5x bitrate | camera |
-| One-button menu | camera |
+| Two-button menu, Photo Look switch | emulator only |
+| Photo look (green shadows + grain) | camera, in test builds with the same algorithm |
+| Photo look, JPEG-only shooting | not tested |
 
 Long takes, audio at the higher bitrate and external monitors have not been
 tested systematically.
@@ -82,7 +100,8 @@ Emulator and research notes
   included and must not be shared.
 - [research/NOTES.md](research/NOTES.md): the image path registers and how the
   patch was derived (in Spanish).
-- The patch itself is in [src/opengate.c](src/opengate.c).
+- The patch itself is in [src/opengate.c](src/opengate.c); the photo look is in
+  [src/photolook.c](src/photolook.c) and [src/photolook.h](src/photolook.h).
 
 Credits and license
 -------------------
