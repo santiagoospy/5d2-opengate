@@ -22,7 +22,7 @@ override CONFIG_MODULES = n
 override CONFIG_TCC = n
 ML_ZIP_MINIMAL = y
 
-ML_SRC_EXTRA_OBJS = $(BUILD_DIR)/afma.o $(BUILD_DIR)/asm.o $(BUILD_DIR)/opengate.o
+ML_SRC_EXTRA_OBJS = $(BUILD_DIR)/afma.o $(BUILD_DIR)/asm.o $(BUILD_DIR)/opengate.o $(BUILD_DIR)/rawprobe.o
 
 include ../Makefile
 .DEFAULT_GOAL := $(BUILD_DIR)/cam_complete
